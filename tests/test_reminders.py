@@ -67,3 +67,31 @@ def test_store_limit_due_and_forget(tmp_path):
     assert store.forget_reminders(7, guild_id=1) == 2
     assert [x["user_id"] for x in store.list_reminders(8)] == [8]
     store.close()
+
+
+@pytest.mark.parametrize("text, minutes, at, content", [
+    ("erinner mich in einer Minute den Gepard zu füttern", 1, None, "den Gepard zu füttern"),
+    ("Kuro erinnere mich in 30 Minuten, die Spülmaschine auszuräumen", 30, None, "die Spülmaschine auszuräumen"),
+    ("erinnere mich bitte die Wäsche aufzuhängen in 2 Stunden", 120, None, "die Wäsche aufzuhängen"),
+    ("erinnere mich in einer halben Stunde ans Essen", 30, None, "ans Essen"),
+    ("erinnere mich in 1,5 Stunden an Wäsche", 90, None, "Wäsche"),
+    ("erinnere mich morgen um 8 an den Arzttermin", None, "2026-11-29 08:00", "den Arzttermin"),
+    ("erinner mich um 18:30 Uhr an Pizza", None, "2026-11-28 18:30", "Pizza"),
+    ("erinnere mich um 9 an Tee", None, "2026-11-29 09:00", "Tee"),
+    ("erinnere mich morgen früh an Müll rausbringen", None, "2026-11-29 08:00", "Müll rausbringen"),
+])
+def test_parse_natural_understands_common_phrases(text, minutes, at, content):
+    request = r.parse_natural(text, NOW)
+    assert (request.minutes_from_now, request.at, request.text) == (minutes, at, content)
+
+
+@pytest.mark.parametrize("text", [
+    "erinnere mich in 30 Minuten", "erinnerst du dich an gestern?", "kannst du mich erinnern?",
+    "in 5 Minuten gibt's Essen",
+])
+def test_parse_natural_ignores_unclear_or_unrelated(text):
+    assert r.parse_natural(text, NOW) is None
+
+
+def test_parse_request_accepts_numeric_strings():
+    assert r.parse_request({"text": "x", "minutes_from_now": " 1 "}).minutes_from_now == 1

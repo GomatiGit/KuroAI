@@ -899,6 +899,12 @@ async def build_chat_messages(
                 + "; ".join(f"*{a}*" for a in actions)
             )
 
+    if LLM_CONFIG["tools"] and kuro_reminders.TRIGGER.search(user_text or ""):
+        notes.append(
+            "Hinweis: Die Person bittet um eine Erinnerung. Stell sie jetzt mit dem Werkzeug "
+            "create_reminder, statt nur zu antworten. Fehlt Zeit oder Inhalt, frag nach."
+        )
+
     reminder = str(LLM_CONFIG.get("style_reminder") or "").strip()
     if reminder and not via_voice:
         notes.append(reminder)
@@ -1134,6 +1140,12 @@ async def execute_poll(data, guild, channel, user) -> str:
     return f"Die Umfrage ist erstellt: {sent.jump_url}"
 
 
+def natural_reminder(guild, user_text: str):
+    """Erkennt einen Weckerwunsch direkt im Text (Rückfallebene ohne Werkzeug)."""
+    now = datetime.now(ZoneInfo(get_timezone_name(getattr(guild, "id", None))))
+    return kuro_reminders.parse_natural(user_text, now)
+
+
 async def execute_reminder(request, guild, channel, user) -> str:
     """Speichert eine Erinnerung und liefert Kuros Bestätigung."""
     prefix = config.get("prefix", "!")
@@ -1272,6 +1284,9 @@ async def generate_reply(
             try:
                 return kuro_reminders.parse_request(calls[0]["arguments"])
             except (ValueError, TypeError) as exc:
+                fallback = natural_reminder(guild, user_text)
+                if fallback is not None:
+                    return fallback
                 return f"Hmpf, das kann ich mir so nicht notieren: {exc}"
         if (
             not allow_poll
@@ -1288,6 +1303,13 @@ async def generate_reply(
                 "Bitte nenne eine Frage, 2–10 unterschiedliche Antworten "
                 "und eine Dauer von 1–768 ganzen Stunden."
             )
+
+    if LLM_CONFIG["tools"]:
+        # Manche Modelle antworten „Erledigt!“, ohne das Werkzeug zu benutzen.
+        fallback = natural_reminder(guild, user_text)
+        if fallback is not None:
+            log.info("Erinnerung ohne Werkzeugaufruf erkannt: %r", fallback.text)
+            return fallback
 
     text = result.text
     if LLM_CONFIG.get("drop_repeated_actions", True):

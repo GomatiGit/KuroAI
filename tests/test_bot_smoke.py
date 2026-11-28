@@ -790,3 +790,29 @@ def test_vergissmich_and_wecker_command_handle_reminders(tmp_path, monkeypatch):
     run(bot.vergissmich.callback(ctx))
     assert "1 offene Wecker" in ctx.sent[-1] and bot.memory.list_reminders(9001) == []
     bot.memory.close()
+
+
+def test_reminder_fallback_when_model_only_claims_it(tmp_path, monkeypatch):
+    bot = load_bot(tmp_path, monkeypatch, name="bot_reminder_fallback")
+    guild = SimpleNamespace(id=GUILD_ID, name="Taverne", me=None, owner_id=1)
+    channel = fake_channel(777)
+    user = fake_user(9001, "Gomati")
+    seen = []
+
+    async def just_talks(messages, tools=None, **kwargs):
+        seen.append(messages[-1]["content"])
+        return ChatResult(text="*tippt auf die Erinnerungsrolle* Erledigt, nya!")
+
+    monkeypatch.setattr(bot.llm, "chat", just_talks)
+    answer = run(bot.generate_reply(guild=guild, channel=channel, user=user,
+                                    user_text="erinner mich in einer Minute den Gepard zu füttern"))
+    assert isinstance(answer, bot.kuro_reminders.ReminderRequest)
+    assert "create_reminder" in seen[0], "Hinweis an das Modell"
+    reply = run(bot.execute_action(answer, guild, channel, user))
+    assert "den Gepard zu füttern" in reply
+    assert [r["text"] for r in bot.memory.list_reminders(9001)] == ["den Gepard zu füttern"]
+
+    normal = run(bot.generate_reply(guild=guild, channel=channel, user=user, user_text="Wie geht's dir?"))
+    assert isinstance(normal, str)
+    bot.memory_agent.close()
+    bot.memory.close()

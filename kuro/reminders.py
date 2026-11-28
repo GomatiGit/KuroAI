@@ -79,6 +79,8 @@ def parse_request(data: Any) -> ReminderRequest:
         at = None
     if (minutes is None) == (at is None):
         raise ValueError("Ich brauche genau eine Zeitangabe: in wie vielen Minuten oder um wann.")
+    if isinstance(minutes, str) and minutes.strip().isdigit():
+        minutes = int(minutes.strip())
     if minutes is not None:
         if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or int(minutes) != minutes:
             raise ValueError("Die Minuten müssen eine ganze Zahl sein.")
@@ -146,3 +148,102 @@ def delivery_text(mention: str, text: str, late_seconds: float = 0) -> str:
     if late_seconds > LATE_AFTER_SECONDS:
         message += "\n-# Etwas verspätet, ich war kurz nicht da. Entschuldige, nya."
     return message
+
+
+# -- Rückfallebene ohne Werkzeug ----------------------------------------------
+#
+# Manche Modelle antworten „Erledigt!“, ohne create_reminder aufzurufen. Dann
+# erkennt der Bot einfache deutsche Formulierungen selbst.
+
+TRIGGER = re.compile(
+    r"\b(?:erinner(?:e|n|st)?|wecke?)\s+(?:mich|uns)\b|\bremind\s+me\b", re.IGNORECASE
+)
+
+_NUMBER_WORDS = {
+    "ein": 1, "eine": 1, "einer": 1, "einem": 1, "einen": 1, "zwei": 2, "drei": 3, "vier": 4,
+    "fünf": 5, "fuenf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10,
+    "elf": 11, "zwölf": 12, "zwoelf": 12, "fünfzehn": 15, "fuenfzehn": 15, "zwanzig": 20,
+    "dreißig": 30, "dreissig": 30, "vierzig": 40, "fünfzig": 50, "fuenfzig": 50,
+}
+_UNITS = {"min": 1, "minute": 1, "minuten": 1, "std": 60, "stunde": 60, "stunden": 60,
+          "tag": 1440, "tage": 1440, "tagen": 1440}
+
+_RELATIVE = re.compile(
+    r"\bin\s+(?:(?P<half>einer\s+halben\s+stunde|einer\s+viertelstunde|einer\s+viertel\s+stunde|"
+    r"(?:ein|einer)einhalb\s+stunden|anderthalb\s+stunden|einer\s+dreiviertelstunde)"
+    r"|(?P<num>\d+(?:[.,]5)?|[a-zäöüß]+)\s+(?P<unit>min(?:uten?)?\.?|std\.?|stunden?|tag(?:e|en)?))\b",
+    re.IGNORECASE,
+)
+_ABSOLUTE = re.compile(
+    r"\b(?:(?P<day>heute|morgen|übermorgen|uebermorgen)\s+)?(?:(?:früh|frueh|abend|abends|"
+    r"mittag|nachmittag)\s+)?um\s+(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?:uhr)?\b",
+    re.IGNORECASE,
+)
+_MORNING = re.compile(r"\b(?P<day>morgen|übermorgen|uebermorgen)\s+(?:früh|frueh)\b", re.IGNORECASE)
+_FILLER = re.compile(
+    r"^(?:[\s,.:;!?\-–—]|bitte\b|kuro\b|daran\b|dran\b|an\b|dass\b|das\b|zu\b|noch\b)+|"
+    r"(?:[\s,.:;!?\-–—]|bitte\b|daran\b|dran\b)+$",
+    re.IGNORECASE,
+)
+
+_HALF_MINUTES = {"einer halben stunde": 30, "einer viertelstunde": 15, "einer viertel stunde": 15,
+                 "einer dreiviertelstunde": 45}
+
+
+def _number(word: str) -> float | None:
+    word = word.lower().replace(",", ".")
+    try:
+        return float(word)
+    except ValueError:
+        return _NUMBER_WORDS.get(word)
+
+
+def parse_natural(text: str, now: datetime) -> ReminderRequest | None:
+    """Erkennt „erinnere mich in 30 Minuten an X“ ohne Sprachmodell. Sonst ``None``."""
+    if not text or not TRIGGER.search(text):
+        return None
+    rest = TRIGGER.sub(" ", text, count=1)
+    minutes = None
+    at = None
+    match = _RELATIVE.search(rest)
+    if match:
+        if match.group("half"):
+            phrase = re.sub(r"\s+", " ", match.group("half").lower())
+            minutes = _HALF_MINUTES.get(phrase, 90)
+        else:
+            number = _number(match.group("num"))
+            unit = _UNITS.get(match.group("unit").lower().rstrip("."))
+            if number is None or unit is None:
+                return None
+            minutes = int(round(number * unit))
+    else:
+        match = _ABSOLUTE.search(rest)
+        if match:
+            hour, minute = int(match.group("h")), int(match.group("m") or 0)
+            if hour > 23 or minute > 59:
+                return None
+            due = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            day = (match.group("day") or "").lower()
+            if day == "morgen":
+                due += timedelta(days=1)
+            elif day in ("übermorgen", "uebermorgen"):
+                due += timedelta(days=2)
+            elif due <= now:
+                due += timedelta(days=1)
+            at = f"{due:%Y-%m-%d %H:%M}"
+        else:
+            match = _MORNING.search(rest)
+            if not match:
+                return None
+            days = 1 if match.group("day").lower() == "morgen" else 2
+            at = f"{(now + timedelta(days=days)):%Y-%m-%d} 08:00"
+    content = (rest[:match.start()] + " " + rest[match.end():]).strip()
+    content = re.sub(r"<@!?\d+>|@kuro\b", " ", content, flags=re.IGNORECASE)
+    content = re.sub(r"\s+", " ", content).strip()
+    for _ in range(3):
+        content = _FILLER.sub("", content).strip()
+    if not content:
+        return None
+    if len(content) > MAX_TEXT:
+        content = content[: MAX_TEXT - 1].rstrip() + "…"
+    return ReminderRequest(text=content, minutes_from_now=minutes, at=at)
