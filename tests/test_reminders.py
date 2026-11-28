@@ -95,3 +95,15 @@ def test_parse_natural_ignores_unclear_or_unrelated(text):
 
 def test_parse_request_accepts_numeric_strings():
     assert r.parse_request({"text": "x", "minutes_from_now": " 1 "}).minutes_from_now == 1
+
+
+@pytest.mark.parametrize("text, minutes, at, content", [
+    ("@Kuro kannst du mich bite in 5 Minuten daran erinnern den Müll rauszubringen?", 5, None, "den Müll rauszubringen"),
+    ("kannst du mich in 10 min an die Wäsche erinnern?", 10, None, "die Wäsche"),
+    ("stell mir eine Erinnerung in 20 Minuten: Tee", 20, None, "Tee"),
+    ("weck mich morgen um 7, Arzttermin", None, "2026-11-29 07:00", "Arzttermin"),
+    ("sag mir in 5 Minuten Bescheid, dass die Pizza fertig ist", 5, None, "die Pizza fertig ist"),
+])
+def test_parse_natural_understands_polite_and_reordered_requests(text, minutes, at, content):
+    request = r.parse_natural(text, NOW)
+    assert (request.minutes_from_now, request.at, request.text) == (minutes, at, content)

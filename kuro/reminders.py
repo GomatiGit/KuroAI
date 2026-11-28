@@ -156,7 +156,21 @@ def delivery_text(mention: str, text: str, late_seconds: float = 0) -> str:
 # erkennt der Bot einfache deutsche Formulierungen selbst.
 
 TRIGGER = re.compile(
-    r"\b(?:erinner(?:e|n|st)?|wecke?)\s+(?:mich|uns)\b|\bremind\s+me\b", re.IGNORECASE
+    r"\b(?:erinner(?:e|n|st)?|wecke?)\s+(?:mich|uns)\b"
+    r"|\b(?:mich|uns)\b[^.!?\n]{0,80}?\b(?:erinner(?:n|e)?|wecken)\b"
+    r"|\berinnerung\b[^.!?\n]{0,40}?\b(?:stell|setz|mach|erstell)"
+    r"|\b(?:stell|setz|mach|erstell)\w*\b[^.!?\n]{0,40}?\berinnerung\b"
+    r"|\b(?:sag|gib)\s+mir\b[^.!?\n]{0,80}?\bbescheid\b"
+    r"|\bremind\s+me\b",
+    re.IGNORECASE,
+)
+# Wörter, die nur zur Bitte gehören und nicht zum Inhalt der Erinnerung.
+_REQUEST_WORDS = (
+    re.compile(r"\b(?:kannst|könntest|koenntest|würdest|wuerdest|magst)\s+du\b", re.IGNORECASE),
+    re.compile(r"\b(?:stell|setz|mach|erstell)\w*\s+(?:mir\s+)?(?:eine\s+|ne\s+)?erinnerung\b", re.IGNORECASE),
+    re.compile(r"\b(?:erinner\w*|wecke?n?|bescheid)\b", re.IGNORECASE),
+    re.compile(r"\b(?:sag|gib)\s+mir\b", re.IGNORECASE),
+    re.compile(r"\b(?:mich|uns)\b", re.IGNORECASE),
 )
 
 _NUMBER_WORDS = {
@@ -181,8 +195,8 @@ _ABSOLUTE = re.compile(
 )
 _MORNING = re.compile(r"\b(?P<day>morgen|übermorgen|uebermorgen)\s+(?:früh|frueh)\b", re.IGNORECASE)
 _FILLER = re.compile(
-    r"^(?:[\s,.:;!?\-–—]|bitte\b|kuro\b|daran\b|dran\b|an\b|dass\b|das\b|zu\b|noch\b)+|"
-    r"(?:[\s,.:;!?\-–—]|bitte\b|daran\b|dran\b)+$",
+    r"^(?:[\s,.:;!?\-–—]|bitte\b|bite\b|mal\b|doch\b|kuro\b|daran\b|dran\b|an\b|dass\b|das\b|zu\b|noch\b)+|"
+    r"(?:[\s,.:;!?\-–—]|bitte\b|bite\b|mal\b|daran\b|dran\b|an\b|zu\b)+$",
     re.IGNORECASE,
 )
 
@@ -202,7 +216,9 @@ def parse_natural(text: str, now: datetime) -> ReminderRequest | None:
     """Erkennt „erinnere mich in 30 Minuten an X“ ohne Sprachmodell. Sonst ``None``."""
     if not text or not TRIGGER.search(text):
         return None
-    rest = TRIGGER.sub(" ", text, count=1)
+    rest = text
+    for pattern in _REQUEST_WORDS:
+        rest = pattern.sub(" ", rest, count=1)
     minutes = None
     at = None
     match = _RELATIVE.search(rest)
