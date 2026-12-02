@@ -808,9 +808,16 @@ def get_system_prompt(guild_id: int | None) -> str:
         owner_profile=get_owner_profile_context(),
         tools_available=bool(LLM_CONFIG["tools"]),
         voice_capable=bool(VOICE_CONFIG["enabled"]),
-        style_examples=STYLE_EXAMPLES,
+        style_examples=current_style_examples(guild_id),
         max_style_examples=int(LLM_CONFIG.get("max_style_examples", 6)),
     )
+
+
+def current_style_examples(guild_id: int | None) -> list[dict[str, str]]:
+    """Stündlich wechselnde Auswahl der Stilbeispiele (pro Server)."""
+    count = int(LLM_CONFIG.get("style_examples_per_prompt", 3) or 0)
+    seed = f"{guild_id}:{int(time.time() // 3600)}"
+    return kuro_prompts.select_style_examples(STYLE_EXAMPLES, count, seed)
 
 
 MAX_IMAGES = 3
@@ -898,6 +905,11 @@ async def build_chat_messages(
                 "Diese Gesten hast du eben schon benutzt – nimm diesmal etwas anderes: "
                 + "; ".join(f"*{a}*" for a in actions)
             )
+
+    if LLM_CONFIG.get("avoid_repeated_structure", True) and not via_voice:
+        hint = kuro_prompts.repeated_structure_hint(history)
+        if hint:
+            notes.append(hint)
 
     if LLM_CONFIG["tools"] and kuro_reminders.TRIGGER.search(user_text or ""):
         notes.append(

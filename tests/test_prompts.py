@@ -94,3 +94,32 @@ def test_reminder_rules_follow_tool_availability():
     assert "create_reminder" in with_tools and "WECKER" in with_tools
     without = prompts.build_system_prompt("x", tools_available=False)
     assert "create_reminder" not in without and "keine Erinnerungen stellen" in without
+
+
+PATTERN_REPLIES = [
+    "*schaut dich ernst an* Hmpf, der große Bohnen-Baron braucht also Trost? Miau. 🐾\n\n*schmiegt sich an dich*\n\nAber nur, weil du heute versprochen hast, mich zu bürsten, du Schlingel. Nya~ 😼🖤",
+    "*schaut dich schelmisch an* Hmpf, was für ein Gesicht, du kleiner Kätzchen-Kopierer! Miau.\n\n*reicht dir eine Beere*\n\nAber nur, wenn du mich vorher bürstest, Bürsten-Baron! Nya~ 😼🖤",
+    "*zuckt kurz zusammen* Hmpf, ein wahrer Entschädigungs-König, du Bürsten-Baron! Miau.\n\n*dreht sich zur Seite*\n\nAber wehe, du bist zu grob, du Fell-Feierabend! Nya~ 😼🖤",
+]
+
+
+def test_repeated_structure_hint_names_the_shared_pattern():
+    rows = []
+    for reply in PATTERN_REPLIES:
+        rows += [{"role": "user", "content": "x"}, {"role": "assistant", "content": reply}]
+    hint = prompts.repeated_structure_hint(rows)
+    for part in ("beginne nicht mit einer *Handlung*", "„Aber …“", "Katzenlaut oder Emoji",
+                 "Spitzname", "höchstens eine Handlung", "Hmpf"):
+        assert part in hint
+    varied = rows[:-1] + [{"role": "assistant", "content": "Na klar. Komm her."}]
+    assert prompts.repeated_structure_hint(varied) == ""
+    assert prompts.repeated_structure_hint(rows[:2]) == "", "eine Antwort ist noch kein Muster"
+
+
+def test_select_style_examples_is_stable_per_seed_and_varies():
+    examples = [{"user": str(i), "kuro": str(i)} for i in range(8)]
+    a = prompts.select_style_examples(examples, 3, "g:1")
+    assert a == prompts.select_style_examples(examples, 3, "g:1") and len(a) == 3
+    picks = {tuple(e["user"] for e in prompts.select_style_examples(examples, 3, f"g:{h}")) for h in range(10)}
+    assert len(picks) > 3
+    assert prompts.select_style_examples(examples, 0, "x") == examples

@@ -89,7 +89,7 @@ def drop_repeated_actions(
     return result.strip()
 
 
-def add_paragraphs(text: str, min_length: int = 220, max_paragraph: int = 260) -> str:
+def add_paragraphs(text: str, min_length: int = 400, max_paragraph: int = 260) -> str:
     if not text or len(text) < min_length or "\n" in text.strip() or "```" in text:
         return text
 

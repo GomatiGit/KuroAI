@@ -291,6 +291,73 @@ def recent_actions(rows: Sequence[Mapping[str, Any]], replies: int = 4, limit: i
     return found[:limit]
 
 
+def select_style_examples(
+    examples: Sequence[Mapping[str, str]], count: int, seed: Any = None
+) -> list[Mapping[str, str]]:
+    """Wählt ``count`` Beispiele aus; gleicher ``seed`` ergibt dieselbe Auswahl.
+
+    Ein fester Seed (z. B. Server und Stunde) hält den Systemblock eine Weile
+    stabil, damit Ollama den Anfang des Prompts zwischenspeichern kann.
+    """
+    pool = list(examples)
+    if count <= 0 or count >= len(pool):
+        return pool
+    import random
+
+    return random.Random(str(seed)).sample(pool, count)
+
+
+_NICKNAME = re.compile(r"\bdu\s+(?:kleine[rs]?\s+|große[rs]?\s+)?[A-ZÄÖÜ][\wäöüß]+(?:-[A-ZÄÖÜ]?[\wäöüß]+)*")
+_ABER = re.compile(r"(?:^|[.!?~…]\s+|\n\s*)Aber\b")
+_CAT_END = re.compile(r"(?:nya+~?|miau|mrr+p?|hmpf)[^\w]*$", re.IGNORECASE)
+_EMOJI_END = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF][\uFE0F\s]*$")
+_HMPF_OPEN = re.compile(r"^(?:\*[^*]+\*\s*)?hmpf\b", re.IGNORECASE)
+
+
+def _reply_features(text: str) -> set[str]:
+    text = (text or "").strip()
+    features = set()
+    if text.startswith("*"):
+        features.add("action_start")
+    if len(_ACTION.findall(text)) >= 2:
+        features.add("two_actions")
+    if _ABER.search(text):
+        features.add("aber")
+    if _CAT_END.search(text) or _EMOJI_END.search(text):
+        features.add("sound_end")
+    if _NICKNAME.search(text):
+        features.add("nickname")
+    if _HMPF_OPEN.search(text):
+        features.add("hmpf_open")
+    return features
+
+
+_PATTERN_HINTS = {
+    "action_start": "beginne nicht mit einer *Handlung*",
+    "two_actions": "höchstens eine Handlung oder gar keine",
+    "aber": "kein Einwand mit „Aber …“",
+    "sound_end": "ende nicht mit Katzenlaut oder Emoji",
+    "nickname": "kein „du …“-Spitzname",
+    "hmpf_open": "fang nicht mit „Hmpf“ an",
+}
+
+
+def repeated_structure_hint(rows: Sequence[Mapping[str, Any]], replies: int = 3) -> str:
+    """Hinweis, wenn Kuros letzte Antworten alle demselben Gerüst folgen."""
+    answers = [row.get("content") or "" for row in rows if row.get("role") == "assistant"]
+    answers = answers[-replies:]
+    if len(answers) < 2:
+        return ""
+    common = set.intersection(*(_reply_features(a) for a in answers))
+    hints = [hint for key, hint in _PATTERN_HINTS.items() if key in common]
+    if not hints:
+        return ""
+    return (
+        "Deine letzten Antworten hatten alle denselben Aufbau. Brich das Muster diesmal: "
+        + "; ".join(hints) + "."
+    )
+
+
 def render_history(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, str]]:
     """Wandelt gespeicherte Nachrichten in Chat-Nachrichten um.
 

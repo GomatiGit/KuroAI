@@ -6,7 +6,8 @@ LONG = ("*Ohren spitzen sich, Schwanz wedelt neugierig* Na sieh mal einer an, de
 
 
 def test_actions_get_their_own_paragraphs():
-    out = add_paragraphs(LONG).split("\n\n")
+    assert add_paragraphs(LONG) == LONG, "kurze Antworten bleiben ein Block"
+    out = add_paragraphs(LONG, min_length=200).split("\n\n")
     assert out[0] == "*Ohren spitzen sich, Schwanz wedelt neugierig*"
     assert out[2] == "*stellt dir einen dampfenden Becher Kakao hin*"
     assert out[-1].endswith("Hmpf. 🐾") and len(out) == 4

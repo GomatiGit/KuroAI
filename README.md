@@ -240,7 +240,7 @@ Wichtige Bereiche:
 - Unter `personas` werden die verschiedenen Persönlichkeiten definiert.
 - `keyword_rules` enthält Keyword-Reaktionen.
 - `llm` legt Endpunkt und Modell fest. Fehlt der Bereich, nutzt Kuro wie bisher OpenAI mit `model` und `reasoning_effort`.  
-  Dort lassen sich auch Schlafmodus (`sleep_messages`, `sleep_status`), Aufwärmen (`warm_up`) und die Stil-Nachbearbeitung (`paragraphs`, `drop_repeated_actions`, `avoid_dashes`) einstellen.
+  Dort lassen sich auch Schlafmodus (`sleep_messages`, `sleep_status`), Aufwärmen (`warm_up`) und die Stil-Nachbearbeitung (`paragraphs`, `drop_repeated_actions`, `avoid_dashes`) einstellen. `style_examples_per_prompt` (Standard 3) legt fest, wie viele Stilbeispiele pro Anfrage genutzt werden; die Auswahl wechselt stündlich. `avoid_repeated_structure` bremst Antworten, die immer demselben Aufbau folgen.
 - `memory.context_messages` bestimmt, wie viele Nachrichten je Channel als Gesprächskontext mitgegeben werden (Standard 30). Das frühere `max_history_per_channel` wird nicht mehr ausgewertet.
 - `voice` schaltet die Sprachfunktion ein und konfiguriert Spracherkennung und Stimme. Mit `join_permission: "everyone"` dürfen alle `!komm` / `!geh` benutzen, Standard sind nur Serverowner, Admins und Bot-Owner.
 - Alle Einzelheiten dazu stehen in [docs/LOKALER_BETRIEB.md](docs/LOKALER_BETRIEB.md).

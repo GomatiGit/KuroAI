@@ -816,3 +816,20 @@ def test_reminder_fallback_when_model_only_claims_it(tmp_path, monkeypatch):
     assert isinstance(normal, str)
     bot.memory_agent.close()
     bot.memory.close()
+
+
+def test_repeated_structure_hint_and_rotating_examples_reach_the_prompt(tmp_path, monkeypatch):
+    bot = load_bot(tmp_path, monkeypatch, name="bot_structure")
+    reply = "*schaut dich an* Hmpf, du Bürsten-Baron! Miau.\n\n*dreht sich*\n\nAber nur heute, Nya~ 😼"
+    for _ in range(3):
+        bot.memory.add_message(555, "user", "hallo", guild_id=GUILD_ID, author_id=9001, author_name="Gomati")
+        bot.memory.add_message(555, "assistant", reply, guild_id=GUILD_ID)
+    messages = run(bot.build_chat_messages(guild_id=GUILD_ID, channel_id=555, speaker_id=9001,
+                                           speaker_name="Gomati", speaker_is_owner=True,
+                                           user_text="na?"))
+    assert "Brich das Muster" in messages[-1]["content"]
+    bot.STYLE_EXAMPLES[:] = [{"user": f"frage {i}", "kuro": f"antwort {i}"} for i in range(8)]
+    system = bot.get_system_prompt(GUILD_ID)
+    assert sum(f"antwort {i}" in system for i in range(8)) == 3
+    bot.memory_agent.close()
+    bot.memory.close()
