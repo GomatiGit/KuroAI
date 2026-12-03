@@ -361,7 +361,7 @@ Erstelle echte Discord-Umfragen durch eine Nachricht an Kuro oder über `/ask` �
 
 Weiß Kuro etwas nicht sicher, braucht es aktuell oder fragt jemand nach einer Anleitung (z. B. „Wie erstelle ich in CSS eine Tabelle?“), sucht sie selbstständig im Internet. Sie liest die besten Treffer, entscheidet selbst, was davon relevant ist, und antwortet kurz mit ein bis zwei Quellen, ausführlich nur auf Nachfrage. Codebeispiele bleiben dabei unverändert.
 
-Gesucht wird über eine selbst gehostete [SearXNG](https://github.com/searxng/searxng)-Instanz, kostenlos und ohne API-Schlüssel. Standardmäßig ist die Suche aus; Einrichtung und Einstellungen stehen in [docs/LOKALER_BETRIEB.md](docs/LOKALER_BETRIEB.md#6a-internetsuche-searxng).
+Gesucht wird über eine selbst gehostete [SearXNG](https://github.com/searxng/searxng)-Instanz, kostenlos und ohne API-Schlüssel. Sie läuft als zusätzlicher Docker-Container neben dem Bot (`docker-compose.search.yml`). Standardmäßig ist die Suche aus; Einrichtung und Einstellungen stehen in [docs/LOKALER_BETRIEB.md](docs/LOKALER_BETRIEB.md#6a-internetsuche-searxng).
 
 ---
 

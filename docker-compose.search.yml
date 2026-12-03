@@ -1,0 +1,22 @@
+# Internetsuche für Kuro: selbst gehostete SearXNG-Instanz.
+#
+# Start zusammen mit dem Bot:
+#   docker compose -f docker-compose.yml -f docker-compose.search.yml up -d
+#
+# Der Bot erreicht SearXNG dann im gemeinsamen Docker-Netz unter
+# http://searxng:8080 (Standardwert von "web_search.base_url").
+# Die Einstellungen liegen in ./searxng/settings.yml.
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: kuro-searxng
+    restart: unless-stopped
+    environment:
+      # Langen Zufallstext in der .env setzen, z. B. mit: openssl rand -hex 32
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?SEARXNG_SECRET in der .env setzen}
+    volumes:
+      - ./searxng:/etc/searxng
+    # Nur nötig, wenn du SearXNG auch im Browser testen willst:
+    # ports:
+    #   - "8090:8080"

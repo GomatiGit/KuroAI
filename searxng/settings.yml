@@ -1,0 +1,18 @@
+# Minimale SearXNG-Einstellungen für Kuro. Alles Übrige kommt aus den
+# Standardwerten von SearXNG. Der geheime Schlüssel wird über die
+# Umgebungsvariable SEARXNG_SECRET gesetzt (siehe docker-compose.search.yml).
+use_default_settings: true
+
+server:
+  # Wird von SEARXNG_SECRET überschrieben.
+  secret_key: "bitte-SEARXNG_SECRET-setzen"
+  # Nur der Bot fragt diese Instanz, daher kein Bot-Schutz nötig.
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 1
+  # WICHTIG: "json" muss erlaubt sein, sonst antwortet SearXNG dem Bot mit HTTP 403.
+  formats:
+    - html
+    - json

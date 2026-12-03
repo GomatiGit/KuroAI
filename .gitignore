@@ -49,3 +49,7 @@ Thumbs.db
 
 # Backups
 *.bak
+
+# SearXNG legt beim Start eigene Dateien an
+searxng/*
+!searxng/settings.yml

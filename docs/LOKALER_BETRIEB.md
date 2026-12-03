@@ -427,53 +427,45 @@ und gibt den Text an das Modell zurück. Kuro wertet aus, was relevant ist, und
 antwortet kurz, ausführlich nur auf Nachfrage, mit ein bis zwei Quellen.
 
 SearXNG ist eine freie Metasuchmaschine: keine Kosten, kein API-Schlüssel, und
-die Suchanfragen laufen über deine NAS statt über einen fremden Dienst.
+die Suchanfragen laufen über deinen eigenen Server statt über einen fremden Dienst.
 
-**Einrichten auf TrueNAS (Weboberfläche):**
+**Einrichten mit Docker Compose:**
 
-1. Unter *Datasets* ein Dataset `searxng` anlegen und dem Benutzer `apps`
-   Schreibrechte geben (ACL: User `apps`, Modify).
-2. Über die SMB-Freigabe darin eine Datei `settings.yml` anlegen:
+SearXNG läuft als weiterer Container neben dem Bot. Alles Nötige liegt schon im
+Repository: `docker-compose.search.yml` und die Einstellungen in
+`searxng/settings.yml` (dort ist `json` unter `formats` bereits erlaubt, sonst
+würde SearXNG dem Bot mit HTTP 403 antworten).
 
-   ```yaml
-   use_default_settings: true
-   server:
-     secret_key: "hier-einen-langen-zufaelligen-text-eintragen"
-     limiter: false
-     image_proxy: false
-   search:
-     safe_search: 1
-     formats:
-       - html
-       - json
+1. In der `.env` einen geheimen Schlüssel für SearXNG eintragen, einen langen
+   Zufallstext, z. B. erzeugt mit `openssl rand -hex 32`:
+
+   ```env
+   SEARXNG_SECRET=dein-langer-zufallstext
    ```
 
-   Wichtig ist `json` unter `formats`, sonst antwortet SearXNG dem Bot mit
-   HTTP 403.
-3. *Apps* → *Discover Apps* → ⋮ → *Install via YAML*, Name `searxng`:
-
-   ```yaml
-   services:
-     searxng:
-       image: searxng/searxng:latest
-       restart: unless-stopped
-       ports:
-         - "8090:8080"
-       volumes:
-         - /mnt/DEIN-POOL/searxng:/etc/searxng
-   ```
-
-4. Im Browser `http://NAS-IP:8090` öffnen und testweise etwas suchen.
-5. In Kuros `config.json`:
+2. In Kuros `config.json` die Suche einschalten:
 
    ```json
    "web_search": {
      "enabled": true,
-     "base_url": "http://NAS-IP:8090"
+     "base_url": "http://searxng:8080"
    }
    ```
 
-   und die App neu starten.
+3. Bot und SearXNG gemeinsam starten:
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.search.yml up -d
+   ```
+
+   Beide Container liegen im selben Docker-Netz, deshalb erreicht der Bot
+   SearXNG unter `http://searxng:8080`, ohne dass ein Port freigegeben wird.
+
+Läuft SearXNG auf einem anderen Rechner oder als eigenständiger Container,
+gib dort den Port frei (in `docker-compose.search.yml` den `ports`-Block
+einkommentieren, z. B. `8090:8080`) und trage als `base_url` dessen Adresse
+ein, etwa `http://192.168.1.20:8090`. Unter dieser Adresse kannst du SearXNG
+auch im Browser testen.
 
 | Einstellung | Bedeutung |
 |-------------|-----------|

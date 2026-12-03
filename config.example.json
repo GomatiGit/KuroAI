@@ -22,7 +22,7 @@
   },
   "web_search": {
     "enabled": false,
-    "base_url": "http://192.168.178.10:8090",
+    "base_url": "http://searxng:8080",
     "max_results": 5,
     "fetch_pages": 2,
     "answer_max_tokens": 1500
