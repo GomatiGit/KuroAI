@@ -35,6 +35,7 @@ Ein Discord-Rollenspiel-Bot mit lokalem Sprachmodell oder OpenAI, Gedächtnis, S
 - 🖼️ Analyse hochgeladener Bilder (auch mit lokalen Vision-Modellen)
 - 📊 Discord-Umfragen per Prompt
 - ⏰ Erinnerungen per DM: „Kuro, erinnere mich in 30 Minuten an …“
+- 🔎 Internetsuche über eine selbst gehostete SearXNG-Instanz, Kuro wertet die Treffer selbst aus
 - 🔐 Datenschutz für alle: eigene Erinnerungen privat ansehen, löschen oder das Speichern ganz abschalten
 - 👋 Welcome- und Goodbye-Nachrichten
 - 🌍 Multi-Server-Unterstützung
@@ -356,6 +357,14 @@ Erstelle echte Discord-Umfragen durch eine Nachricht an Kuro oder über `/ask` �
 
 ---
 
+## 🔎 Internetsuche
+
+Weiß Kuro etwas nicht sicher, braucht es aktuell oder fragt jemand nach einer Anleitung (z. B. „Wie erstelle ich in CSS eine Tabelle?“), sucht sie selbstständig im Internet. Sie liest die besten Treffer, entscheidet selbst, was davon relevant ist, und antwortet kurz mit ein bis zwei Quellen, ausführlich nur auf Nachfrage. Codebeispiele bleiben dabei unverändert.
+
+Gesucht wird über eine selbst gehostete [SearXNG](https://github.com/searxng/searxng)-Instanz, kostenlos und ohne API-Schlüssel. Standardmäßig ist die Suche aus; Einrichtung und Einstellungen stehen in [docs/LOKALER_BETRIEB.md](docs/LOKALER_BETRIEB.md#6a-internetsuche-searxng).
+
+---
+
 ## ⏰ Erinnerungen per DM
 
 Schreib Kuro einfach, woran sie dich erinnern soll, zum Beispiel „Kuro, erinnere mich in 30 Minuten, die Spülmaschine auszuräumen“ oder „… morgen um 8 Uhr an den Arzttermin“. Zur gewünschten Zeit schickt sie dir eine private Nachricht mit Erwähnung.
@@ -416,6 +425,7 @@ Tests: `pip install -r requirements-dev.txt` und danach `python -m pytest`.
 - [x] Datenschutz-Befehle für alle Nutzer (`!erinnerungen`, `!vergissmich`, `!ignoriermich`)
 - [x] Admin-Befehle nur für Serverowner, Administratoren und den Bot-Owner
 - [x] Erinnerungen per DM („Kuro, erinnere mich in 30 Minuten …“)
+- [x] Internetsuche über selbst gehostetes SearXNG
 - [ ] Feintuning des lokalen Modells auf Kuros Stil (LoRA)
 - [x] Bessere Personalisierung unterteilt nach einzelnen Discord Servern/Guilds durch zusätzliche serverspezifische Hintergrundinformationen
 - [x] Optionales Owner-Profil für individuelle Namen und Hintergrundinformationen in der privaten Konfiguration

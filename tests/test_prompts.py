@@ -123,3 +123,9 @@ def test_select_style_examples_is_stable_per_seed_and_varies():
     picks = {tuple(e["user"] for e in prompts.select_style_examples(examples, 3, f"g:{h}")) for h in range(10)}
     assert len(picks) > 3
     assert prompts.select_style_examples(examples, 0, "x") == examples
+
+
+def test_web_rules_only_with_web_search_and_tools():
+    assert "web_search" in prompts.build_system_prompt("x", tools_available=True, web_search=True)
+    assert "web_search" not in prompts.build_system_prompt("x", tools_available=True)
+    assert "web_search" not in prompts.build_system_prompt("x", tools_available=False, web_search=True)

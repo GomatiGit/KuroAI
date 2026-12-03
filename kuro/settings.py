@@ -96,6 +96,21 @@ DEFAULTS: dict[str, Any] = {
         "max_messages_per_channel": 2000,
         "max_long_term_per_guild": 1500,
     },
+    "web_search": {
+        # Internetsuche über eine selbst gehostete SearXNG-Instanz (JSON-API).
+        "enabled": False,
+        "base_url": "http://searxng:8080",
+        "language": "de",
+        "safesearch": 1,
+        "max_results": 5,
+        # So viele der besten Treffer werden geöffnet und gelesen.
+        "fetch_pages": 2,
+        "max_chars_per_page": 2500,
+        "timeout": 10,
+        "max_per_hour": 60,
+        # Antworten mit Suchergebnissen dürfen länger werden (Anleitungen, Code).
+        "answer_max_tokens": 1500,
+    },
     "voice": {
         "enabled": False,
         # Wer darf Kuro in einen Sprachkanal holen: "owner" | "admin" | "everyone"

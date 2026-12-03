@@ -418,6 +418,80 @@ keine Messungen auf deiner Karte. Stellschrauben: kleineres LLM,
 
 ---
 
+## 6a. Internetsuche (SearXNG)
+
+Kuro kann im Internet nachschlagen, etwa „Wie erstelle ich in CSS eine Tabelle?“.
+Das Sprachmodell entscheidet selbst, ob es sucht (Werkzeug `web_search`). Der Bot
+fragt dann eine **selbst gehostete SearXNG-Instanz**, liest die besten Treffer
+und gibt den Text an das Modell zurück. Kuro wertet aus, was relevant ist, und
+antwortet kurz, ausführlich nur auf Nachfrage, mit ein bis zwei Quellen.
+
+SearXNG ist eine freie Metasuchmaschine: keine Kosten, kein API-Schlüssel, und
+die Suchanfragen laufen über deine NAS statt über einen fremden Dienst.
+
+**Einrichten auf TrueNAS (Weboberfläche):**
+
+1. Unter *Datasets* ein Dataset `searxng` anlegen und dem Benutzer `apps`
+   Schreibrechte geben (ACL: User `apps`, Modify).
+2. Über die SMB-Freigabe darin eine Datei `settings.yml` anlegen:
+
+   ```yaml
+   use_default_settings: true
+   server:
+     secret_key: "hier-einen-langen-zufaelligen-text-eintragen"
+     limiter: false
+     image_proxy: false
+   search:
+     safe_search: 1
+     formats:
+       - html
+       - json
+   ```
+
+   Wichtig ist `json` unter `formats`, sonst antwortet SearXNG dem Bot mit
+   HTTP 403.
+3. *Apps* → *Discover Apps* → ⋮ → *Install via YAML*, Name `searxng`:
+
+   ```yaml
+   services:
+     searxng:
+       image: searxng/searxng:latest
+       restart: unless-stopped
+       ports:
+         - "8090:8080"
+       volumes:
+         - /mnt/DEIN-POOL/searxng:/etc/searxng
+   ```
+
+4. Im Browser `http://NAS-IP:8090` öffnen und testweise etwas suchen.
+5. In Kuros `config.json`:
+
+   ```json
+   "web_search": {
+     "enabled": true,
+     "base_url": "http://NAS-IP:8090"
+   }
+   ```
+
+   und die App neu starten.
+
+| Einstellung | Bedeutung |
+|-------------|-----------|
+| `max_results` | so viele Treffer bekommt Kuro als Liste (Standard 5) |
+| `fetch_pages` | so viele der besten Treffer werden geöffnet und gelesen (Standard 2) |
+| `max_chars_per_page` | so viel Text pro Seite geht ins Prompt (Standard 2500) |
+| `answer_max_tokens` | Länge der Antwort mit Suchergebnissen (Standard 1500) |
+| `max_per_hour` | Obergrenze an Suchen pro Stunde (Standard 60) |
+| `language`, `safesearch` | Suchsprache (Standard `de`) und Jugendschutz (0–2, Standard 1) |
+
+Sicherheit: Der Bot öffnet nur `http`/`https`-Seiten im öffentlichen Internet.
+Adressen im Heimnetz (Fritzbox, NAS, PC, `localhost`, `.local`) sind gesperrt,
+auch nach Weiterleitungen. Webinhalt wird als fremder Text markiert, damit eine
+Seite Kuro keine Anweisungen unterschieben kann. Das Modell braucht die
+Fähigkeit `tools` (`ollama show <modell>`).
+
+---
+
 ## 7. Tests
 
 ```bash

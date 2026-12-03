@@ -20,6 +20,13 @@
     "extract_after_messages": 6,
     "extract_idle_seconds": 120
   },
+  "web_search": {
+    "enabled": false,
+    "base_url": "http://192.168.178.10:8090",
+    "max_results": 5,
+    "fetch_pages": 2,
+    "answer_max_tokens": 1500
+  },
   "voice": {
     "enabled": false,
     "join_permission": "admin",

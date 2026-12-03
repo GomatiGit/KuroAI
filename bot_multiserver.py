@@ -22,6 +22,7 @@ from kuro.llm import LLMClient, LLMError, LLMUnavailable, chat_tool
 from kuro.memory import MemoryStore
 from kuro.memory_agent import MemoryAgent, is_remember_request
 from kuro import reminders as kuro_reminders
+from kuro import websearch as kuro_web
 from kuro.settings import resolve_llm, section
 
 DATA_DIR = Path(os.getenv("KURO_DATA_DIR", "."))
@@ -57,6 +58,8 @@ DISCORD_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 LLM_CONFIG = resolve_llm(config, os.environ)
 MEMORY_CONFIG = section(config, "memory")
 VOICE_CONFIG = section(config, "voice")
+WEB_CONFIG = section(config, "web_search")
+web_search = kuro_web.WebSearch.from_config(WEB_CONFIG) if WEB_CONFIG.get("enabled") else None
 OWNER_USER_ID_RAW = os.getenv("KURO_OWNER_USER_ID", "").strip()
 
 try:
@@ -808,6 +811,7 @@ def get_system_prompt(guild_id: int | None) -> str:
         owner_profile=get_owner_profile_context(),
         tools_available=bool(LLM_CONFIG["tools"]),
         voice_capable=bool(VOICE_CONFIG["enabled"]),
+        web_search=web_search is not None,
         style_examples=current_style_examples(guild_id),
         max_style_examples=int(LLM_CONFIG.get("max_style_examples", 6)),
     )
@@ -1158,6 +1162,33 @@ def natural_reminder(guild, user_text: str):
     return kuro_reminders.parse_natural(user_text, now)
 
 
+async def answer_with_web_search(messages, call, tools):
+    """Sucht im Internet und lässt das Modell mit den Ergebnissen antworten."""
+    args = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
+    query = str(args.get("query") or "").strip()
+    try:
+        found = await web_search.research(query)
+        log.info("Internetsuche %r: %s Treffer, %s Seiten gelesen", query, len(found.hits), len(found.pages))
+        context = kuro_web.format_results(found, kuro_prompts.sanitize_untrusted)
+        rules = kuro_prompts.WEB_ANSWER_RULES
+    except kuro_web.WebSearchError as exc:
+        log.warning("Internetsuche %r fehlgeschlagen: %s", query, exc)
+        context = f"Die Internetsuche nach „{kuro_prompts.sanitize_untrusted(query)}“ hat gerade nicht geklappt."
+        rules = ("Sag kurz und ehrlich, dass die Suche gerade nicht ging, und antworte nur mit "
+                 "dem, was du sicher weißt. Erfinde nichts.")
+    followup = [dict(m) for m in messages]
+    last = followup[-1]
+    block = f"\n\n{kuro_prompts.OPEN}{context}\n\n{rules}{kuro_prompts.CLOSE}"
+    if isinstance(last.get("content"), list):
+        last["content"] = list(last["content"]) + [{"type": "text", "text": block}]
+    else:
+        last["content"] = str(last.get("content") or "") + block
+    remaining = [t for t in (tools or []) if t["function"]["name"] != "web_search"] or None
+    max_tokens = int(WEB_CONFIG.get("answer_max_tokens") or 0) or None
+    overrides = {"max_tokens": max_tokens} if max_tokens else {}
+    return await llm.chat(followup, tools=remaining, **overrides)
+
+
 async def execute_reminder(request, guild, channel, user) -> str:
     """Speichert eine Erinnerung und liefert Kuros Bestätigung."""
     prefix = config.get("prefix", "!")
@@ -1272,10 +1303,13 @@ async def generate_reply(
         tools.append(POLL_TOOL)
     if LLM_CONFIG["tools"]:
         tools.append(kuro_reminders.REMINDER_TOOL)
+        if web_search is not None:
+            tools.append(kuro_web.WEB_SEARCH_TOOL)
     tools = tools or None
 
+    messages = await build()
     try:
-        result = await llm.chat(await build(), tools=tools)
+        result = await llm.chat(messages, tools=tools)
     except LLMUnavailable:
         raise
     except LLMError as exc:
@@ -1284,7 +1318,12 @@ async def generate_reply(
         if not image_urls or "HTTP 400" not in str(exc):
             raise
         log.warning("Bild vom Sprachmodell abgelehnt, antworte ohne Bild: %s", exc)
-        result = await llm.chat(await build(skip_images=True), tools=tools)
+        messages = await build(skip_images=True)
+        result = await llm.chat(messages, tools=tools)
+
+    search_call = next((c for c in result.tool_calls if c["name"] == "web_search"), None)
+    if search_call is not None and web_search is not None:
+        result = await answer_with_web_search(messages, search_call, tools)
 
     if result.tool_calls:
         calls = result.tool_calls
@@ -1324,6 +1363,12 @@ async def generate_reply(
             return fallback
 
     text = result.text
+    if "```" in text:
+        # Antworten mit Code (z. B. aus der Internetsuche) nicht umbauen,
+        # nur außerhalb der Codeblöcke die Gedankenstriche ersetzen.
+        if LLM_CONFIG.get("avoid_dashes", True):
+            text = outside_code_blocks(text, remove_dashes)
+        return text
     if LLM_CONFIG.get("drop_repeated_actions", True):
         # Auch Gesten aus Kuros letzten Antworten zählen als schon benutzt.
         recent = await asyncio.to_thread(memory.recent_messages, channel.id, 8)
@@ -1335,10 +1380,17 @@ async def generate_reply(
     return text
 
 
+def outside_code_blocks(text: str, fn) -> str:
+    """Wendet ``fn`` nur auf Text außerhalb von ```-Codeblöcken an."""
+    parts = text.split("```")
+    return "```".join(fn(part) if index % 2 == 0 else part for index, part in enumerate(parts))
+
+
 def split_message(text: str, limit: int = 1900) -> list[str]:
     if len(text) <= limit:
         return [text]
     out = []
+    reopen = ""
     while text:
         if len(text) <= limit:
             out.append(text)
@@ -1348,8 +1400,16 @@ def split_message(text: str, limit: int = 1900) -> list[str]:
             split_at = text.rfind(" ", 0, limit)
         if split_at == -1:
             split_at = limit
-        out.append(text[:split_at].strip())
-        text = text[split_at:].strip()
+        chunk = text[:split_at].rstrip()
+        text = text[split_at:].lstrip("\n")
+        if chunk.count("```") % 2 == 1:
+            # Codeblock geht über die Grenze: hier schließen, in der nächsten
+            # Nachricht mit derselben Sprache wieder öffnen.
+            fence_line = chunk[chunk.rfind("```"):].split("\n", 1)[0]
+            reopen = fence_line + "\n"
+            chunk += "\n```"
+            text = reopen + text
+        out.append(chunk.strip())
     return out
 
 
