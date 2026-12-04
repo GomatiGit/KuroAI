@@ -125,6 +125,12 @@ llm = LLMClient.from_config(LLM_CONFIG)
 
 log.info("Autorisierte Server: %s", config.get("allowed_guild_ids", []))
 log.info("Sprachmodell: %s über %s", LLM_CONFIG["model"], LLM_CONFIG["base_url"])
+if web_search is None:
+    log.info("Internetsuche: aus (web_search.enabled in der config.json)")
+elif not LLM_CONFIG["tools"]:
+    log.warning("Internetsuche: eingeschaltet, aber llm.tools ist aus – Kuro kann nicht suchen")
+else:
+    log.info("Internetsuche: an über %s", web_search.base_url)
 # ---------------------------------------------------------------------------
 # Multi-Guild helpers
 # ---------------------------------------------------------------------------
@@ -1162,6 +1168,16 @@ def natural_reminder(guild, user_text: str):
     return kuro_reminders.parse_natural(user_text, now)
 
 
+async def check_web_search():
+    """Prüft beim Start einmal, ob SearXNG erreichbar ist und JSON liefert."""
+    try:
+        hits = await web_search.search("SearXNG")
+    except kuro_web.WebSearchError as exc:
+        log.warning("Internetsuche: Testsuche fehlgeschlagen: %s", exc)
+    else:
+        log.info("Internetsuche: Testsuche erfolgreich, %s Treffer", len(hits))
+
+
 async def answer_with_web_search(messages, call, tools):
     """Sucht im Internet und lässt das Modell mit den Ergebnissen antworten."""
     args = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
@@ -1321,6 +1337,11 @@ async def generate_reply(
         messages = await build(skip_images=True)
         result = await llm.chat(messages, tools=tools)
 
+    if result.tool_calls:
+        log.info("Werkzeugaufrufe des Modells: %s", ", ".join(c["name"] for c in result.tool_calls))
+    elif tools:
+        log.debug("Modell hat kein Werkzeug genutzt (angeboten: %s)",
+                  ", ".join(t["function"]["name"] for t in tools))
     search_call = next((c for c in result.tool_calls if c["name"] == "web_search"), None)
     if search_call is not None and web_search is not None:
         result = await answer_with_web_search(messages, search_call, tools)
@@ -1494,6 +1515,10 @@ async def on_ready():
 
     await maybe_set_avatar_once()
     await update_server_status()
+
+    if web_search is not None and not hasattr(bot, "web_search_checked"):
+        bot.web_search_checked = True
+        asyncio.create_task(check_web_search())
 
     if not hasattr(bot, "midnight_task"):
         bot.midnight_task = asyncio.create_task(midnight_status_updater())
