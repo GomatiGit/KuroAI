@@ -216,6 +216,13 @@ KURO_STT_API_KEY=
 KURO_TTS_API_KEY=
 ```
 
+Nur für die Internetsuche mit `docker-compose.search.yml`:
+
+```env
+SEARXNG_SECRET=langer_zufallstext
+SEARXNG_CONTACT_URL=mailto:du@example.com
+```
+
 Die Variablen `ELEVENLABS_API_KEY` und `KURO_VOICE_ID` stammen aus der früheren Planung und werden im lokalen Betrieb nicht benötigt.
 
 Die Datei `.env` ist in `.gitignore` ausgeschlossen und darf nicht veröffentlicht werden.
@@ -245,6 +252,7 @@ Wichtige Bereiche:
 - `memory.context_messages` bestimmt, wie viele Nachrichten je Channel als Gesprächskontext mitgegeben werden (Standard 30). Das frühere `max_history_per_channel` wird nicht mehr ausgewertet.
 - `voice` schaltet die Sprachfunktion ein und konfiguriert Spracherkennung und Stimme. Mit `join_permission: "everyone"` dürfen alle `!komm` / `!geh` benutzen, Standard sind nur Serverowner, Admins und Bot-Owner.
 - Alle Einzelheiten dazu stehen in [docs/LOKALER_BETRIEB.md](docs/LOKALER_BETRIEB.md).
+- `web_search` schaltet die Internetsuche ein (`enabled`) und legt die Adresse der SearXNG-Instanz fest (`base_url`, Standard `http://searxng:8080`). Voraussetzung ist `llm.tools`.
 - `bot_reply_limits` begrenzt, wie häufig Kuro mit anderen Bots kommunizieren darf, falls du noch andere Textbots hast, die auf Nachrichten reagieren.
 
 ### 8. Kuro starten
@@ -259,6 +267,12 @@ Danach Kuro starten:
 
 ```bash
 docker compose up -d
+```
+
+Mit Internetsuche startest du SearXNG gleich mit:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.search.yml up -d
 ```
 
 Das Repository wird dabei nicht lokal als Anwendung ausgeführt. Docker verwendet das veröffentlichte Image:
@@ -361,6 +375,16 @@ Erstelle echte Discord-Umfragen durch eine Nachricht an Kuro oder über `/ask` �
 
 Weiß Kuro etwas nicht sicher, braucht es aktuell oder fragt jemand nach einer Anleitung (z. B. „Wie erstelle ich in CSS eine Tabelle?“), sucht sie selbstständig im Internet. Sie liest die besten Treffer, entscheidet selbst, was davon relevant ist, und antwortet kurz mit ein bis zwei Quellen, ausführlich nur auf Nachfrage. Codebeispiele bleiben dabei unverändert.
 
+Du kannst sie auch direkt darum bitten:
+
+> @Kuro such mal im Internet, wie lange man Möhren kochen sollte
+
+- ausdrückliche Suchaufträge („such mal im Internet …“, „google mal …“, „recherchier bitte …“) führen immer zu einer Suche, auch wenn das Sprachmodell selbst nicht sucht
+- bei normalen Sachfragen entscheidet Kuro selbst, ob sie nachschlägt; Rollenspiel und Smalltalk bleiben ohne Suche
+- Seiten im Heimnetz (Router, NAS, `localhost`, `.local`) sind gesperrt, auch über Weiterleitungen
+- höchstens 60 Suchen pro Stunde, einstellbar über `web_search.max_per_hour`
+- beim Start prüft Kuro einmal, ob SearXNG erreichbar ist, und schreibt das Ergebnis ins Log
+
 Gesucht wird über eine selbst gehostete [SearXNG](https://github.com/searxng/searxng)-Instanz, kostenlos und ohne API-Schlüssel. Sie läuft als zusätzlicher Docker-Container neben dem Bot (`docker-compose.search.yml`). Standardmäßig ist die Suche aus; Einrichtung und Einstellungen stehen in [docs/LOKALER_BETRIEB.md](docs/LOKALER_BETRIEB.md#6a-internetsuche-searxng).
 
 ---
@@ -455,6 +479,7 @@ Wenn dir ein Fehler oder eine sinnvolle Verbesserung auffällt, kannst du gerne 
 - `config.example.json` und `.env.example` sind ausschließlich Vorlagen und enthalten keine echten Zugangsdaten.
 - Das veröffentlichte Docker-Image enthält keine persönlichen Secrets.
 - Nicht autorisierte Discord-Server werden automatisch verlassen.
+- Die Internetsuche öffnet nur öffentliche Webseiten, keine Adressen im Heimnetz. Webinhalte werden als fremder Text markiert, damit eine Seite Kuro keine Anweisungen unterschieben kann.
 - Administrative Befehle sind auf Serverowner, Administratoren und den Bot-Owner beschränkt.
 - Jeder Nutzer kann seine gespeicherten Daten privat einsehen (`!erinnerungen` per DM oder `/erinnerungen`), löschen (`!vergissmich`, inklusive offener Wecker) und das Speichern abschalten (`!ignoriermich`). Im Sprachkanal wird nur Text gespeichert, keine Tonaufnahmen.
 - API Keys sollten nach Möglichkeit mit passenden Berechtigungen und Nutzungslimits versehen werden.
