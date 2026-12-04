@@ -1,7 +1,17 @@
 # Minimale SearXNG-Einstellungen für Kuro. Alles Übrige kommt aus den
 # Standardwerten von SearXNG. Der geheime Schlüssel wird über die
 # Umgebungsvariable SEARXNG_SECRET gesetzt (siehe docker-compose.search.yml).
-use_default_settings: true
+use_default_settings:
+  engines:
+    # Suchmaschinen im Tor-Netz, ohne Tor nicht nutzbar.
+    remove:
+      - ahmia
+      - torch
+
+general:
+  # Wird von SEARXNG_CONTACT_URL überschrieben. Wikipedia, Wikidata und
+  # OpenStreetMap verlangen eine Kontaktadresse, sonst bleiben sie aus.
+  contact_url: false
 
 server:
   # Wird von SEARXNG_SECRET überschrieben.

@@ -441,7 +441,12 @@ würde SearXNG dem Bot mit HTTP 403 antworten).
 
    ```env
    SEARXNG_SECRET=dein-langer-zufallstext
+   SEARXNG_CONTACT_URL=mailto:du@example.com
    ```
+
+   `SEARXNG_CONTACT_URL` ist eine Kontaktadresse (Webseite oder `mailto:…`),
+   die SearXNG bei Anfragen an Wikipedia, Wikidata und OpenStreetMap mitschickt.
+   Ohne sie schaltet SearXNG diese Quellen ab.
 
 2. In Kuros `config.json` die Suche einschalten:
 
