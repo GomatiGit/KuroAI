@@ -117,3 +117,29 @@ def test_unreachable_searxng_raises_clean_error():
         await client.close()
 
     run(scenario())
+
+
+@pytest.mark.parametrize("text, query", [
+    ("Kuro, such mal im Internet, wie lange man Möhren kochen sollte", "wie lange man Möhren kochen sollte"),
+    ("kannst du bitte im internet nachschauen wann der nächste Vollmond ist?", "wann der nächste Vollmond ist"),
+    ("google mal wie man in CSS eine Tabelle erstellt", "wie man in CSS eine Tabelle erstellt"),
+    ("<@123> recherchier bitte was ein Raspberry Pi kostet", "was ein Raspberry Pi kostet"),
+    ("search the web for python asyncio timeout", "python asyncio timeout"),
+])
+def test_explicit_search_request_and_query(text, query):
+    assert ws.EXPLICIT_REQUEST.search(text)
+    assert ws.explicit_search_query(text) == query
+
+
+@pytest.mark.parametrize("text", [
+    "Ich hab im Internet ein Video gesehen", "ich suche meine Socken", "Google ist doof", "hast du Hunger?",
+])
+def test_no_explicit_search_request(text):
+    assert not ws.EXPLICIT_REQUEST.search(text)
+
+
+def test_fact_question_hint():
+    assert ws.FACT_QUESTION.search("Wie erstelle ich in CSS eine Tabelle?")
+    assert ws.FACT_QUESTION.search("was ist ein Quasar")
+    assert not ws.FACT_QUESTION.search("wie geht es dir?")
+    assert not ws.FACT_QUESTION.search("hast du Hunger?")

@@ -53,6 +53,48 @@ MAX_PAGE_BYTES = 1_500_000
 MAX_REDIRECTS = 3
 
 
+# Ausdrücklicher Suchauftrag („such mal im Internet …“, „google mal …“).
+EXPLICIT_REQUEST = re.compile(
+    r"\bsuch\w*\b[^.!?\n]{0,40}?\b(?:im|in|übers?|ueber|per)\s+(?:dem\s+)?(?:internet|netz|web|google)\b"
+    r"|\b(?:im|übers?|ueber)\s+(?:internet|netz|web)\b[^.!?\n]{0,40}?\b(?:such|nachschau|nachseh|recherchier)\w*"
+    r"|\bgoogle?(?:st|t|n)?\b\s+(?:mal|bitte|doch|für|fuer|wie|was|wann|wer|wo|warum|ob|nach)\b"
+    r"|\brecherchier\w*"
+    r"|\b(?:look\s+up|search\s+(?:the\s+)?(?:web|internet|online)|google\s+it)\b",
+    re.IGNORECASE,
+)
+
+# Sachfragen, bei denen eine Suche oft hilft (nur ein Hinweis an das Modell).
+FACT_QUESTION = re.compile(
+    r"\bwie\s+(?:lange|viel|viele|oft|hoch|groß|gross|alt|weit|teuer|schwer|funktioniert|"
+    r"geht\s+(?:das|man)|mache|macht|kann\s+(?:ich|man)|erstell\w*|installier\w*|programmier\w*|baue?)\b"
+    r"|\bwas\s+(?:ist|sind|bedeutet|kostet|heißt|heisst)\b"
+    r"|\b(?:wer|wann|wo)\s+(?:ist|war|wurde|kommt|gibt|findet)\b"
+    r"|\b(?:how\s+(?:to|do|does|long|much|many)|what\s+(?:is|are)|who\s+is)\b",
+    re.IGNORECASE,
+)
+
+_QUERY_NOISE = (
+    re.compile(r"<@!?\d+>"),
+    re.compile(r"\bkuro\b[,:]?", re.IGNORECASE),
+    re.compile(r"\b(?:kannst|könntest|koenntest|würdest|wuerdest|magst)\s+du\b", re.IGNORECASE),
+    re.compile(r"\b(?:nach)?(?:such|google?|recherchier|schau|guck|seh|sieh)\w*\b", re.IGNORECASE),
+    re.compile(r"\b(?:search\s+(?:the\s+)?(?:web|internet|online)(?:\s+for)?|look\s+up|google\s+it)\b",
+               re.IGNORECASE),
+    re.compile(r"\b(?:im|in|übers?|ueber|per)\s+(?:dem\s+)?(?:internet|netz|web|google)\b", re.IGNORECASE),
+    re.compile(r"\b(?:mal|bitte|doch|eben|kurz|für\s+mich|fuer\s+mich|danach|nach|online|look\s+up)\b",
+               re.IGNORECASE),
+)
+
+
+def explicit_search_query(text: str) -> str:
+    """Macht aus „Kuro, such mal im Internet, wie lange …“ den Suchbegriff."""
+    query = text or ""
+    for pattern in _QUERY_NOISE:
+        query = pattern.sub(" ", query)
+    query = re.sub(r"\s+", " ", query).strip(" ,.:;!?-–\"'„“")
+    return query[:200]
+
+
 class WebSearchError(Exception):
     """Suche nicht möglich (SearXNG nicht erreichbar, Limit erreicht …)."""
 

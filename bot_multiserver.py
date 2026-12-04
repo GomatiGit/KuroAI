@@ -927,6 +927,18 @@ async def build_chat_messages(
             "create_reminder, statt nur zu antworten. Fehlt Zeit oder Inhalt, frag nach."
         )
 
+    if LLM_CONFIG["tools"] and web_search is not None and not via_voice:
+        if kuro_web.EXPLICIT_REQUEST.search(user_text or ""):
+            notes.append(
+                "Hinweis: Die Person bittet ausdrücklich um eine Internetsuche. Ruf jetzt das "
+                "Werkzeug web_search auf, statt aus dem Gedächtnis zu antworten."
+            )
+        elif kuro_web.FACT_QUESTION.search(user_text or ""):
+            notes.append(
+                "Hinweis: Das ist eine Sachfrage. Bist du dir bei der Antwort nicht ganz sicher, "
+                "nutze das Werkzeug web_search."
+            )
+
     reminder = str(LLM_CONFIG.get("style_reminder") or "").strip()
     if reminder and not via_voice:
         notes.append(reminder)
@@ -1343,6 +1355,18 @@ async def generate_reply(
         log.debug("Modell hat kein Werkzeug genutzt (angeboten: %s)",
                   ", ".join(t["function"]["name"] for t in tools))
     search_call = next((c for c in result.tool_calls if c["name"] == "web_search"), None)
+    if (
+        search_call is None
+        and not result.tool_calls
+        and web_search is not None
+        and LLM_CONFIG["tools"]
+        and kuro_web.EXPLICIT_REQUEST.search(user_text or "")
+    ):
+        # Ausdrücklicher Suchauftrag, aber das Modell hat nicht gesucht: selbst suchen.
+        query = kuro_web.explicit_search_query(user_text)
+        if len(query) >= 2:
+            log.info("Suchauftrag ohne Werkzeugaufruf erkannt, suche selbst: %r", query)
+            search_call = {"name": "web_search", "arguments": {"query": query}}
     if search_call is not None and web_search is not None:
         result = await answer_with_web_search(messages, search_call, tools)
 
