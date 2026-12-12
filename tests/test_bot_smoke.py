@@ -149,6 +149,8 @@ def test_poll_tool_call_is_validated_and_needs_permission(tmp_path, monkeypatch)
     args = {"question": "Wann Abyss?", "answers": ["Sa", "So"], "duration_hours": 24, "multiple": True}
 
     async def with_call(messages, tools=None, **kwargs):
+        if tools is None:
+            return ChatResult(text="Eine Umfrage darf ich hier nicht starten, nya.")
         return ChatResult(tool_calls=[{"name": "create_poll", "arguments": args}])
 
     monkeypatch.setattr(bot.llm, "chat", with_call)
@@ -156,7 +158,7 @@ def test_poll_tool_call_is_validated_and_needs_permission(tmp_path, monkeypatch)
     assert ok == args
     denied = run(bot.generate_reply(guild=guild, channel=fake_channel(send_polls=False), user=user,
                                     user_text="Umfrage!"))
-    assert denied == "Diese Aktion kann ich nicht ausführen."
+    assert "Umfrage darf ich hier nicht" in denied, "ohne Recht: normal antworten statt Fehlermeldung"
     args["answers"] = ["nur eine"]
     broken = run(bot.generate_reply(guild=guild, channel=fake_channel(), user=user, user_text="Umfrage!"))
     assert isinstance(broken, str) and "ungültig" in broken
@@ -725,9 +727,22 @@ def test_reminder_tool_creates_limited_dm_reminders(tmp_path, monkeypatch):
     assert "Spülmaschine ausräumen" in first and "in 30 minuten" in first.lower() and "DM" in first
     stored = bot.memory.list_reminders(9001)
     assert len(stored) == 1 and stored[0]["channel_id"] == 777 and stored[0]["guild_id"] == GUILD_ID
-    run(ask()), run(ask())
+    again = run(ask())
+    assert "schon notiert" in again and len(bot.memory.list_reminders(9001)) == 1, "keine Dublette"
+    for text in ("Tee kochen", "Wäsche"):
+        args["text"] = text
+        run(ask())
+    args["text"] = "Katze füttern"
     full = run(ask())
     assert "schon 3 offene" in full and len(bot.memory.list_reminders(9001)) == 3
+
+    # Ohne Erinnerungswunsch in der aktuellen Nachricht wird das Werkzeug nicht angeboten,
+    # und ein trotzdem gelieferter Aufruf führt nicht zu einer Erinnerung.
+    seen_tools.clear()
+    plain = run(bot.generate_reply(guild=guild, channel=channel, user=user,
+                                   user_text="Heute gibt es Jägertee im Adventskalender"))
+    assert "create_reminder" not in seen_tools[0]
+    assert isinstance(plain, str) and len(bot.memory.list_reminders(9001)) == 3
 
     args.clear()
     args.update(text="x", at="2000-01-01 10:00")

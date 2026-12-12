@@ -1231,6 +1231,14 @@ async def execute_reminder(request, guild, channel, user) -> str:
         due = kuro_reminders.resolve_due(request, now)
     except ValueError as exc:
         return f"Hmpf, das kann ich mir so nicht notieren: {exc}"
+    pending = await asyncio.to_thread(memory.list_reminders, user.id)
+    duplicate = kuro_reminders.find_duplicate(pending, request.text, due.timestamp())
+    if duplicate is not None:
+        log.info("Erinnerung für %s schon vorhanden, nicht doppelt gestellt: %r", user.id, request.text)
+        when = kuro_reminders.format_when(
+            datetime.fromtimestamp(duplicate["due_at"], now.tzinfo), now
+        )
+        return f"Keine Sorge, das hab ich schon notiert: {when} erinnere ich dich an {duplicate['text']}. 🐾"
     reminder_id = await asyncio.to_thread(
         memory.add_reminder, user.id, guild_id, getattr(channel, "id", None),
         request.text, due.timestamp(), limit=kuro_reminders.MAX_PER_USER,
@@ -1302,6 +1310,14 @@ async def reminder_loop() -> None:
         await asyncio.sleep(20)
 
 
+def usable_tool_calls(calls, allow_poll: bool, reminder_offered: bool) -> bool:
+    """Genau ein Aufruf eines Werkzeugs, das auch angeboten war."""
+    if len(calls) != 1:
+        return False
+    name = calls[0]["name"]
+    return (name == "create_reminder" and reminder_offered) or (name == "create_poll" and allow_poll)
+
+
 async def generate_reply(
     *,
     guild: discord.Guild,
@@ -1329,10 +1345,11 @@ async def generate_reply(
     tools = []
     if allow_poll:
         tools.append(POLL_TOOL)
-    if LLM_CONFIG["tools"]:
+    reminder_offered = bool(LLM_CONFIG["tools"]) and kuro_reminders.wants_reminder(user_text)
+    if reminder_offered:
         tools.append(kuro_reminders.REMINDER_TOOL)
-        if web_search is not None:
-            tools.append(kuro_web.WEB_SEARCH_TOOL)
+    if LLM_CONFIG["tools"] and web_search is not None:
+        tools.append(kuro_web.WEB_SEARCH_TOOL)
     tools = tools or None
 
     messages = await build()
@@ -1370,12 +1387,19 @@ async def generate_reply(
     if search_call is not None and web_search is not None:
         result = await answer_with_web_search(messages, search_call, tools)
 
+    if result.tool_calls and not usable_tool_calls(result.tool_calls, allow_poll, reminder_offered):
+        # Z. B. mehrere Aufrufe auf einmal oder ein Werkzeug, das gar nicht angeboten
+        # war: statt einer Fehlermeldung normal antworten lassen.
+        log.info("Werkzeugaufrufe nicht verwertbar (%s), antworte ohne Werkzeuge",
+                 ", ".join(c["name"] for c in result.tool_calls))
+        result = await llm.chat(messages, tools=None)
+
     if result.tool_calls:
         calls = result.tool_calls
         if (
             len(calls) == 1
             and calls[0]["name"] == "create_reminder"
-            and LLM_CONFIG["tools"]
+            and reminder_offered
         ):
             try:
                 return kuro_reminders.parse_request(calls[0]["arguments"])
@@ -1389,7 +1413,7 @@ async def generate_reply(
             or len(calls) != 1
             or calls[0]["name"] != "create_poll"
         ):
-            return "Diese Aktion kann ich nicht ausführen."
+            return result.text or "Hmpf, dazu fällt mir gerade nichts ein."
 
         try:
             return validate_poll(calls[0]["arguments"])
@@ -1400,7 +1424,7 @@ async def generate_reply(
                 "und eine Dauer von 1–768 ganzen Stunden."
             )
 
-    if LLM_CONFIG["tools"]:
+    if reminder_offered:
         # Manche Modelle antworten „Erledigt!“, ohne das Werkzeug zu benutzen.
         fallback = natural_reminder(guild, user_text)
         if fallback is not None:

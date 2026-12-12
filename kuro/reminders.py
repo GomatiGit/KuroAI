@@ -165,6 +165,35 @@ TRIGGER = re.compile(
     re.IGNORECASE,
 )
 # Wörter, die nur zur Bitte gehören und nicht zum Inhalt der Erinnerung.
+# Grober Vorfilter: Nur wenn die aktuelle Nachricht danach klingt, bekommt das
+# Modell das Werkzeug create_reminder überhaupt angeboten. So kann eine alte
+# Bitte im Verlauf keine neue Erinnerung auslösen.
+INTENT = re.compile(
+    r"erinner|\bweck|wecker|bescheid|denk\w*\s+(?:\w+\s+){0,2}dran|\bremind|\btimer\b|\balarm",
+    re.IGNORECASE,
+)
+
+# Gleicher Text und so nah beieinander gilt als dieselbe Erinnerung.
+DUPLICATE_WINDOW_SECONDS = 3 * 3600
+
+
+def wants_reminder(text: str) -> bool:
+    return bool(INTENT.search(text or ""))
+
+
+def _normalized(text: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", (text or "").lower()).split())
+
+
+def find_duplicate(pending, text: str, due_at: float):
+    """Liefert eine schon offene, gleiche Erinnerung oder None."""
+    wanted = _normalized(text)
+    for item in pending:
+        if _normalized(item["text"]) == wanted and abs(item["due_at"] - due_at) <= DUPLICATE_WINDOW_SECONDS:
+            return item
+    return None
+
+
 _REQUEST_WORDS = (
     re.compile(r"\b(?:kannst|könntest|koenntest|würdest|wuerdest|magst)\s+du\b", re.IGNORECASE),
     re.compile(r"\b(?:stell|setz|mach|erstell)\w*\s+(?:mir\s+)?(?:eine\s+|ne\s+)?erinnerung\b", re.IGNORECASE),
