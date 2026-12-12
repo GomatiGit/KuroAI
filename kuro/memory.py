@@ -486,6 +486,31 @@ class MemoryStore:
             )
             return cur.rowcount > 0
 
+    def delete_user_memories(
+        self, memory_ids: Sequence[int], user_id: int, guild_id: int
+    ) -> list[str]:
+        """Löscht einzelne Erinnerungen über eine Person; liefert die gelöschten Inhalte.
+
+        Nur Einträge, die diese Person betreffen und zu diesem Server gehören,
+        werden gelöscht. Fremde oder unbekannte Nummern werden still übergangen.
+        """
+        ids = sorted({int(i) for i in memory_ids})
+        if not ids:
+            return []
+        marks = ",".join("?" for _ in ids)
+        with self._tx() as db:
+            rows = db.execute(
+                f"SELECT id, content FROM memories WHERE id IN ({marks}) "
+                "AND subject_id = ? AND guild_id = ? ORDER BY id",
+                (*ids, user_id, guild_id),
+            ).fetchall()
+            if rows:
+                found = [row["id"] for row in rows]
+                db.execute(
+                    f"DELETE FROM memories WHERE id IN ({','.join('?' for _ in found)})", found
+                )
+            return [row["content"] for row in rows]
+
     def forget_user(self, user_id: int, guild_id: int | None = None) -> int:
         """Löscht alle Erinnerungen über eine Person (optional nur auf einem Server)."""
         with self._tx() as db:

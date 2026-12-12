@@ -261,7 +261,8 @@ erwähnten Dritten ein.
 - Der Agent speichert keine Passwörter, Adressen oder Ähnliches; Gesundheit
   und andere heikle Themen höchstens kurzfristig.
 - Jeder Nutzer kann ohne besondere Rechte selbst bestimmen:
-  - `!erinnerungen` zeigt, was über ihn gespeichert ist.
+  - `!erinnerungen` zeigt, was über ihn gespeichert ist, jeder Eintrag mit Nummer.
+  - `!vergiss <nr>` löscht einzelne dieser Einträge.
   - `!vergissmich` löscht auf diesem Server seine Erinnerungen und seine
     gespeicherten Nachrichten samt Kuros Antwort darauf, auch aus dem
     übernommenen Altverlauf.

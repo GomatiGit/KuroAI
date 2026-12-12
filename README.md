@@ -418,6 +418,7 @@ Befehle funktionieren nur in freigegebenen Kanälen (`allowed_channel_ids`), üb
 | `!ping` | prüft, ob der Bot online ist |
 | `/ask` | fragt Kuro per Slash-Befehl |
 | `!erinnerungen` | schickt dir per DM, was Kuro über dich gespeichert hat; `/erinnerungen` zeigt es nur dir im Kanal |
+| `!vergiss <nr>` | löscht einzelne Einträge über dich, die Nummern stehen in `!erinnerungen`; mehrere gehen auch (`!vergiss 12 15`) |
 | `!vergissmich` | löscht deine Erinnerungen, Wecker und gespeicherten Nachrichten auf diesem Server |
 | `!wecker` | zeigt deine offenen Wecker-Erinnerungen per DM; `!wecker löschen <nr>` oder `!wecker löschen alle` entfernt sie |
 | `!ignoriermich` / `!hörmich` | Opt-out: Kuro speichert auf keinem Server mehr etwas von dir und hört dir im Sprachkanal nicht zu / wieder einschalten |
@@ -446,7 +447,7 @@ Tests: `pip install -r requirements-dev.txt` und danach `python -m pytest`.
 - [ ] Eigene lokale Stimme für Kuro entwerfen und trainieren (ohne kostenpflichtige Dienste)
 - [x] Schlafmodus, wenn das lokale Modell nicht erreichbar ist
 - [x] Modellvergleich mit dem GPT-5.1-Original (`tools/persona_eval.py`), Ergebnis: `gemma4:12b`
-- [x] Datenschutz-Befehle für alle Nutzer (`!erinnerungen`, `!vergissmich`, `!ignoriermich`)
+- [x] Datenschutz-Befehle für alle Nutzer (`!erinnerungen`, `!vergiss`, `!vergissmich`, `!ignoriermich`)
 - [x] Admin-Befehle nur für Serverowner, Administratoren und den Bot-Owner
 - [x] Erinnerungen per DM („Kuro, erinnere mich in 30 Minuten …“)
 - [x] Internetsuche über selbst gehostetes SearXNG
@@ -481,7 +482,7 @@ Wenn dir ein Fehler oder eine sinnvolle Verbesserung auffällt, kannst du gerne 
 - Nicht autorisierte Discord-Server werden automatisch verlassen.
 - Die Internetsuche öffnet nur öffentliche Webseiten, keine Adressen im Heimnetz. Webinhalte werden als fremder Text markiert, damit eine Seite Kuro keine Anweisungen unterschieben kann.
 - Administrative Befehle sind auf Serverowner, Administratoren und den Bot-Owner beschränkt.
-- Jeder Nutzer kann seine gespeicherten Daten privat einsehen (`!erinnerungen` per DM oder `/erinnerungen`), löschen (`!vergissmich`, inklusive offener Wecker) und das Speichern abschalten (`!ignoriermich`). Im Sprachkanal wird nur Text gespeichert, keine Tonaufnahmen.
+- Jeder Nutzer kann seine gespeicherten Daten privat einsehen (`!erinnerungen` per DM oder `/erinnerungen`), einzeln löschen (`!vergiss <nr>`) oder komplett löschen (`!vergissmich`, inklusive offener Wecker) und das Speichern abschalten (`!ignoriermich`). Im Sprachkanal wird nur Text gespeichert, keine Tonaufnahmen.
 - API Keys sollten nach Möglichkeit mit passenden Berechtigungen und Nutzungslimits versehen werden.
 
 ---

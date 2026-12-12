@@ -1829,6 +1829,7 @@ async def hilfe(ctx):
         f"`{prefix}keywords` (Admin)\n"
         f"`{prefix}erinnerungen` schickt dir per DM, was ich über dich gespeichert habe "
         f"(`/erinnerungen` zeigt es nur dir im Kanal)\n"
+        f"`{prefix}vergiss <nr>` löscht einen einzelnen Eintrag aus dieser Liste\n"
         f"`{prefix}vergissmich` löscht deine Erinnerungen, Wecker und Nachrichten auf diesem Server\n"
         f"⏰ „Kuro, erinnere mich in 30 Minuten an …“ stellt einen Wecker, ich schreib dir dann per DM "
         f"(höchstens {kuro_reminders.MAX_PER_USER}); `{prefix}wecker` zeigt und löscht sie\n"
@@ -2161,9 +2162,10 @@ async def build_memory_report(guild, user) -> str:
         lines.append("**Das habe ich mir über dich gemerkt:**")
         for item in items:
             marker = "🕒" if item.tier == "short" else "📌"
-            lines.append(f"{marker} {item.content}")
+            lines.append(f"`{item.id}` {marker} {item.content}")
         lines.append(
-            f"-# 📌 dauerhaft · 🕒 nur vorübergehend · `{prefix}vergissmich` löscht alles"
+            f"-# 📌 dauerhaft · 🕒 nur vorübergehend · `{prefix}vergiss <nr>` löscht einen "
+            f"Eintrag · `{prefix}vergissmich` löscht alles"
         )
     pending = await asyncio.to_thread(memory.list_reminders, user.id)
     if pending:
@@ -2250,6 +2252,37 @@ def guild_channel_ids(guild: discord.Guild) -> list[int]:
     ids = [channel.id for channel in getattr(guild, "channels", [])]
     ids += [thread.id for thread in getattr(guild, "threads", [])]
     return ids
+
+
+@bot.command(name="vergiss")
+@commands.guild_only()
+async def vergiss(ctx, *numbers: str):
+    """Löscht einzelne Gedächtnis-Einträge über die eigene Person (Antwort per DM)."""
+    if not is_allowed_guild(ctx.guild):
+        return
+    prefix = config.get("prefix", "!")
+    ids = [int(n.strip("#,;`")) for n in numbers if n.strip("#,;`").isdigit()]
+    if not ids:
+        report = await build_memory_report(ctx.guild, ctx.author)
+        await send_private(
+            ctx,
+            f"Welchen Eintrag soll ich vergessen? Schreib `{prefix}vergiss <nr>`, die Nummern "
+            f"stehen vorne in der Liste. Mehrere gehen auch: `{prefix}vergiss 12 15`.\n\n{report}",
+        )
+        return
+    removed = await asyncio.to_thread(
+        memory.delete_user_memories, ids, ctx.author.id, ctx.guild.id
+    )
+    if removed:
+        lines = ["🗑️ Vergessen, nya:"] + [f"• {content}" for content in removed]
+        if len(removed) < len(set(ids)):
+            lines.append("-# Manche Nummern gehören nicht zu dir oder gibt es nicht mehr.")
+    else:
+        lines = [
+            "Unter dieser Nummer finde ich nichts über dich, hmpf. "
+            f"Die aktuelle Liste zeigt `{prefix}erinnerungen`."
+        ]
+    await send_private(ctx, "\n".join(lines), notice="die Bestätigung")
 
 
 @bot.command(name="vergissmich")

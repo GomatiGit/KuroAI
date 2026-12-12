@@ -49,7 +49,7 @@ def test_bot_loads_with_local_llm_and_registers_commands(tmp_path, monkeypatch):
     bot = load_bot(tmp_path, monkeypatch)
     names = {c.name for c in bot.bot.commands} | {a for c in bot.bot.commands for a in c.aliases}
     for expected in ("ping", "hilfe", "modus", "setmodus", "reset", "keywords", "say",
-                     "erinnerungen", "vergissmich", "komm", "join", "geh", "stopp",
+                     "erinnerungen", "vergiss", "vergissmich", "komm", "join", "geh", "stopp",
                      "ignoriermich", "hörmich"):
         assert expected in names, expected
     assert bot.LLM_CONFIG["legacy_openai"] is False
@@ -510,7 +510,7 @@ def test_opt_out_is_available_to_everyone_and_stores_nothing(tmp_path, monkeypat
     guild = SimpleNamespace(id=GUILD_ID, name="Taverne", channels=[SimpleNamespace(id=777)], threads=[])
     marbus, spurdo = fake_user(9001, "Marbus"), fake_user(9002, "Spurd0")
     ctx = FakeCtx(guild, marbus, fake_channel())
-    for cmd in ("ignoriermich", "optout", "hörmich", "optin", "erinnerungen", "meinedaten", "vergissmich"):
+    for cmd in ("ignoriermich", "optout", "hörmich", "optin", "erinnerungen", "meinedaten", "vergiss", "vergissmich"):
         command = bot.bot.get_command(cmd)
         assert command is not None and not command.checks[1:], f"{cmd} ohne Rechteprüfung"
 
@@ -908,4 +908,30 @@ def test_split_message_keeps_code_blocks_intact(tmp_path, monkeypatch):
     assert len(chunks) > 1 and all(c.count("```") % 2 == 0 for c in chunks)
     assert chunks[1].startswith("```css")
     assert bot.outside_code_blocks("a – b ```x – y``` c — d", bot.remove_dashes) == "a, b ```x – y``` c, d"
+    bot.memory.close()
+
+
+def test_vergiss_deletes_single_memories_of_own_person_only(tmp_path, monkeypatch):
+    bot = load_bot(tmp_path, monkeypatch, name="bot_vergiss")
+    guild = SimpleNamespace(id=GUILD_ID, name="Taverne")
+    ctx = FakeCtx(guild, fake_user(9001, "Marbus"), fake_channel(777))
+    tee = bot.memory.add_memory(GUILD_ID, "trinkt gern Tee", subject_id=9001)
+    katze = bot.memory.add_memory(GUILD_ID, "hat eine Katze", subject_id=9001)
+    bier = bot.memory.add_memory(GUILD_ID, "braut Bier", subject_id=9001)
+    fremd = bot.memory.add_memory(GUILD_ID, "mag Spurd0s Geheimnis", subject_id=9002)
+    ids = [getattr(m, "id", m) for m in (tee, katze, bier, fremd)]
+
+    run(bot.erinnerungen.callback(ctx))
+    assert f"`{ids[0]}`" in ctx.dms[-1] and "vergiss <nr>" in ctx.dms[-1]
+
+    run(bot.vergiss.callback(ctx, str(ids[0]), f"#{ids[2]}", str(ids[3])))
+    assert "trinkt gern Tee" in ctx.dms[-1] and "braut Bier" in ctx.dms[-1]
+    assert "Spurd0" not in ctx.dms[-1] and "gehören nicht zu dir" in ctx.dms[-1]
+    left = {m.content for m in bot.memory.list_memories(GUILD_ID)}
+    assert left == {"hat eine Katze", "mag Spurd0s Geheimnis"}, "nur eigene, genannte Einträge weg"
+
+    run(bot.vergiss.callback(ctx, "99999"))
+    assert "finde ich nichts" in ctx.dms[-1]
+    run(bot.vergiss.callback(ctx))
+    assert "Welchen Eintrag" in ctx.dms[-1]
     bot.memory.close()
