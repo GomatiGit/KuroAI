@@ -79,5 +79,5 @@ def test_blind_comparison_report_contains_all_answers_and_key(tmp_path):
     assert row.endswith("| 100% | 0% |"), "Modell A trifft den Ton, Modell B nicht"
     sent = clients["modell-a"].seen[0]
     assert sent[0]["role"] == "system" and "Pong, du Paketverlust-Gepard." in sent[0]["content"]
-    assert "verifiziert:" in sent[-1]["content"]
+    assert "⟦" in sent[-1]["content"], "Absender-Klammer wie im Bot"
     assert "Spiel die Szene aktiv weiter." in sent[-1]["content"], "Eval prüft wie der Bot"

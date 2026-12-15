@@ -128,7 +128,7 @@ def test_reply_flow_builds_prompt_calls_llm_and_remembers(tmp_path, monkeypatch)
     assert "VERIFIZIERTE ANGABEN" in messages[0]["content"]
     current = messages[-1]["content"]
     assert "Broil-King" in current and "anderen Server" not in current
-    assert "verifiziert: NICHT [Owner]" in current and "Zeit:" in current
+    assert " #" in current and "[Owner]" not in current and "Zeit:" in current
     assert "[gegrillt]" in current, "Nutzer können keine System-Klammern einschleusen"
     assert tools and tools[0]["function"]["name"] == "create_poll"
 
@@ -137,7 +137,7 @@ def test_reply_flow_builds_prompt_calls_llm_and_remembers(tmp_path, monkeypatch)
     second = seen[1][0]
     assert "nimm diesmal etwas anderes: *wedelt mit dem Schwanz*" in second[-1]["content"]
     assert [m["role"] for m in second] == ["system", "user", "assistant", "user"]
-    assert "verifiziert: [Owner]" in second[-1]["content"]
+    assert "[Owner]" in second[-1]["content"]
     assert "Heute wird gegrillt!" in second[1]["content"] and "NYAAA" in second[2]["content"]
     bot.memory.close()
 
@@ -300,7 +300,7 @@ def test_voice_hooks_use_text_channel_context_and_mark_owner(tmp_path, monkeypat
 
     messages = run(scenario())
     current = messages[-1]["content"]
-    assert "verifiziert: [Owner]" in current and "spricht im Sprachkanal" in current
+    assert "[Owner]" in current and "(Sprachkanal)" in current
     assert "Marbus: Ich hab Hunger" in current and "Umfragen:" not in current
     assert hooks.member_name(12345) == "Unbekannt"
     rows = bot.memory.recent_messages(888)
